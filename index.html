@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Physiology atlas</title>
+<meta name="description" content="Interactive physiology atlas: a rotatable 3D body, labelled close-ups, working figures and questions, with the depth matched to each health profession.">
+<meta name="author" content="Arda Gürel">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="vendor/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#08282d);--ink:light-dark(#10282c,#eef5f3);--soft:light-dark(#4d6468,#a9c3c4);--line:light-dark(#cfdcdc,#24505a);--tint:light-dark(#e9f3f2,#0e363d);--drape:#0f555d;--deep:#0a3c43;--sun:#ffd23f;--red:light-dark(#c8322f,#ff7b6e);--blue:light-dark(#2456b8,#86b3ff);--leaf:light-dark(#0c6b74,#5fd0d2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+html{scroll-padding-top:64px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{background:radial-gradient(120% 80% at 50% 42%,#1f7680 0,#0f555d 46%,#08363c 100%);color:#fff;display:flex;flex-direction:column;overflow:hidden}
+.top{display:grid;gap:12px;padding:20px 16px 8px;max-width:600px;width:100%;margin-inline:auto;z-index:2}
+.top h1{font-size:34px}
+.top label{display:grid;gap:4px;font-size:14px}
+.top select{height:46px;border-radius:8px;border:0;background:#fff;color:#10282c;font-size:16px;font-weight:600;padding:0 12px}
+#scene{position:relative;height:clamp(500px,150vw,680px);width:100%;max-width:620px;margin-inline:auto;-webkit-user-select:none;user-select:none}
+#poster{position:absolute;height:100%;left:50%;transform:translateX(-50%);max-width:none;transition:opacity .5s;pointer-events:none}.live #poster{opacity:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .5s}.live #gl{opacity:1}#gl:active{cursor:grabbing}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}#lines line{stroke:#cfeaec;stroke-opacity:.55;stroke-width:1.2}#lines circle{fill:#fff;fill-opacity:.9}#lines .cur{stroke:var(--sun);stroke-opacity:1}#lines circle.cur{fill:var(--sun);stroke:none}
+.lab{position:absolute;border:0;background:none;color:#fff;font-weight:600;font-size:15.5px;line-height:1.2;padding:6px 8px 6px;min-height:44px;text-shadow:0 1px 5px #062a2f,0 0 2px #062a2f}.lab.l{left:4px;text-align:left}.lab.r{right:4px;text-align:right}
+.lab i{display:flex;gap:4px;margin-top:4px}.lab.r i{justify-content:flex-end}.lab i b{width:8px;height:8px;border-radius:50%;border:1.3px solid #bfe0e2}.lab i b.on{background:#fff;border-color:#fff}
+.lab[aria-pressed=true]{color:var(--sun)}.lab[aria-pressed=true] i b{border-color:var(--sun)}.lab[aria-pressed=true] i b.on{background:var(--sun)}
+.zoomed .lab,.zoomed #lines{opacity:0;pointer-events:none}
+.tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 12px 0;z-index:2}
+.tools button{min-height:44px;border:1.5px solid #7fb4b9;background:#0a3c43;color:#fff;border-radius:8px;padding:0 11px;font-weight:600;font-size:14px}
+#modes{display:flex}#modes button{border-radius:0;border-left-width:0}#modes button:first-child{border-radius:8px 0 0 8px;border-left-width:1.5px}#modes button:last-child{border-radius:0 8px 8px 0}#modes button[aria-pressed=true]{background:#fff;color:#10282c;border-color:#fff}
+#load{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#062a2f;border-radius:8px;padding:8px 14px;font-size:14px;margin:0}
+.key{margin:0;padding:10px 16px 18px;font-size:14px;text-align:center;color:#d5e9e8}
+@media(min-width:860px){
+ #app{grid-template-columns:minmax(360px,44%) minmax(0,1fr)}
+ #stage{position:sticky;top:0;height:100vh;height:100dvh}
+ #scene{flex:1 1 auto;height:auto;min-height:0;max-width:720px}
+}
+@media(max-width:400px){.tools button{padding:0 10px}}
+@media(min-width:1100px){.top h1{font-size:44px}.top{padding-top:28px}.lab{font-size:17px}}
+</style>
+<noscript><p style="margin:0;padding:16px;background:#ffd84d;color:#1b1b1b;font-weight:600">This viewer does not run the atlas, so you see only a still picture. Open the file in a browser such as Chrome: use the viewer’s menu and choose “Open with”, or save the file and open it from there.</p></noscript>
+<div id="app">
+<section id="stage" aria-label="Body map">
+ <div class="top"><h1>Physiology atlas</h1>
+ <label for="prof">Show the depth for<select id="prof"></select></label></div>
+ <div id="scene"><img id="poster" src="img/poster.webp" alt="A see-through human body with the internal organs visible" width="820" height="1025"><canvas id="gl" aria-label="Rotatable 3D body"></canvas><svg id="lines" aria-hidden="true"></svg><div id="labels"></div><p id="load" role="status" hidden>Loading that layer…</p></div>
+ <div class="tools"><div id="modes" role="group" aria-label="Layer" hidden><button data-m="organs" aria-pressed="true">Organs</button><button data-m="muscles" aria-pressed="false">Muscles</button><button data-m="bones" aria-pressed="false">Bones</button></div><button id="turn" hidden>Turn</button><button id="zoom" hidden>Zoom</button><button id="showall" hidden>Show all organs</button></div>
+ <p class="key">Drag to turn the body. Tap an organ or a name. Dots show how deep each system goes.</p>
+</section>
+<style>
+#panel{padding:0 16px 48px;scroll-margin-top:-64px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);margin-inline:-16px;padding:8px 16px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+nav button{flex:none;min-height:44px;border:0;background:none;border-radius:8px;padding:0 12px;font-weight:600;color:var(--soft)}
+nav button[aria-current=true]{background:var(--drape);color:#fff}
+#toBody{color:var(--leaf)}
+@media(min-width:860px){nav{display:none}#panel{padding-top:12px}}
+.wrap{max-width:760px;margin-inline:auto}
+.find{position:relative;margin-block:16px 24px}
+.find input{width:100%;height:46px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:0 14px;font-size:16px}
+#hits{position:absolute;inset-inline:0;top:50px;z-index:4;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;max-height:320px;overflow:auto}
+#hits button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;min-height:44px}#hits button:hover{background:var(--tint)}
+#hits small,#hits p{color:var(--soft);font-size:14px}#hits p{margin:0;padding:12px 14px}
+.head h2{font-size:clamp(32px,5vw,46px)}.lead{font-size:18px;margin:10px 0 0;max-width:56ch}
+.why{background:var(--tint);border-radius:10px;padding:12px 16px;margin:16px 0 0}.why b{display:block;font-size:14px;font-weight:600;color:var(--soft)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:24px 0 6px;border:1.5px solid var(--drape);border-radius:10px;overflow:hidden}
+.seg button{min-height:48px;border:0;border-left:1.5px solid var(--drape);background:none;font-weight:600;font-size:15px;padding:0 2px}
+.seg button:first-child{border-left:0}.seg button.fill{background:light-dark(#cde5e4,#17484f)}.seg button[aria-pressed=true]{background:var(--drape);color:#fff}
+.hint{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;font-size:14px;color:var(--soft);margin:0}
+.link{border:0;background:none;padding:0;min-height:44px;color:var(--leaf);font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+</style>
+<main id="panel">
+ <nav id="tabs" aria-label="Body systems"></nav>
+ <div class="wrap">
+ <div class="find"><input id="q" type="search" placeholder="Search topics, diseases, products" aria-label="Search topics" autocomplete="off"><div id="hits" hidden></div></div>
+ <div class="head" id="head"></div>
+ <div class="seg" id="seg" role="group" aria-label="Depth for this system"></div>
+ <p class="hint"><span id="preset"></span><button class="link" id="allsame">Use this depth everywhere</button><button class="link" id="reset">Back to the preset</button></p>
+ <div class="jump" id="jump" role="group" aria-label="Jump to"><button data-j="plate">Close-up</button><button data-j="topics">Topics</button><button data-j="fig">Try it</button><button data-j="nums">Numbers</button><button data-j="clinic">Clinic</button><button data-j="quiz">Questions</button></div>
+<style>
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}.jump button{min-height:40px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;font-weight:600;font-size:14px;color:var(--leaf)}
+section,.fig{scroll-margin-top:12px}
+.plate{scroll-margin-top:64px;margin:20px 0 28px;border-radius:14px;overflow:hidden;background:radial-gradient(90% 90% at 50% 45%,#1f7680 0,#0f555d 55%,#0a3c43 100%);color:#fff}
+.ptabs{display:flex;gap:6px;padding:12px 12px 0}.ptabs button{min-height:44px;border:1.5px solid #7fb4b9;background:none;color:#fff;border-radius:8px;padding:0 14px;font-weight:600;font-size:14px}.ptabs button[aria-pressed=true]{background:#fff;color:#10282c;border-color:#fff}
+.pic{position:relative;aspect-ratio:4/3}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:none;padding:0;display:grid;place-items:center}.pin::after{content:"";width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #0a3c43;box-shadow:0 0 0 1.5px #fff}.pin[aria-pressed=true]{z-index:2}.pin[aria-pressed=true]::after{width:18px;height:18px;background:var(--sun);box-shadow:0 0 0 2px var(--sun)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 12px 0}.chips button{min-height:40px;border:0;border-radius:8px;background:#0a3c43;color:#fff;padding:0 12px;font-size:14px;font-weight:600}.chips button[aria-pressed=true]{background:var(--sun);color:#10282c}
+.cap{padding:12px 16px 16px;min-height:7.4em}.cap b{font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:19px;display:block}.cap p{margin:4px 0 0;max-width:64ch}.cap small{display:block;margin-top:8px;font-size:13px;color:#bcd9db}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:0 24px;margin:0}.nums div{border-top:1px solid var(--line);padding:10px 0}.nums dt{font-size:14px;color:var(--soft)}.nums dd{margin:0;font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:20px;line-height:1.25}.nums a{color:var(--leaf)}.nums small{display:block;font:400 14px "Red Hat Text",sans-serif;color:var(--soft)}
+#ckind{margin-bottom:16px}.cl{border-top:1.5px solid var(--line);padding:16px 0 18px}.cl h4{font:800 19px/1.25 "Red Hat Display",sans-serif;margin:0}.cl .kd{font-size:14px;font-weight:600;color:var(--red);margin:0 0 2px}.cl.rx .kd{color:var(--leaf)}.cl p{margin:6px 0 0;max-width:66ch}.cl .st{font-size:14px;color:var(--soft)}.cl .st a{color:var(--leaf)}.cl .bk{font-size:14px;margin-top:8px}.cl .link{min-height:32px}
+.fig{margin:20px 0 36px;border-radius:14px;background:var(--tint);padding:16px}
+.fig h3{font-size:21px;margin-bottom:12px}
+.fig svg{display:block;width:100%;overflow:visible}.fig svg text{font:500 13px "Red Hat Text",sans-serif;fill:var(--ink)}.fig svg .q{fill:var(--soft)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:12px;align-items:end}
+.ctl label{flex:1 1 200px;font-size:14px;font-weight:600}.ctl output{font-weight:500;color:var(--soft);margin-left:6px}
+.ctl input[type=range]{display:block;width:100%;height:32px;accent-color:var(--leaf);margin:0}
+.pick{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;border:0;margin:0;padding:0}
+.pick button,.play{min-height:44px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;font-weight:600;font-size:14px}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.play{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+.read{margin-top:12px;min-height:6.4em}.read b{font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:18px;display:block}.read p{margin:4px 0 0}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+section h3.sec{font-size:26px;margin:0 0 8px}
+details.t{border-top:1.5px solid var(--line)}details.t:last-of-type{border-bottom:1.5px solid var(--line)}
+.t summary{cursor:pointer;list-style:none;padding:14px 36px 14px 0;position:relative;min-height:48px}.t summary::-webkit-details-marker{display:none}
+.t summary b{font-family:"Red Hat Display",sans-serif;font-weight:800;font-size:19px;display:block;line-height:1.25}
+.t summary::after{content:"";position:absolute;right:8px;top:22px;width:9px;height:9px;border:solid var(--leaf);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.t[open] summary::after{transform:rotate(225deg);top:27px}
+.t summary span{display:block;margin-top:4px;max-width:66ch}
+.lv{display:grid;grid-template-columns:92px minmax(0,1fr);gap:4px 14px;margin:0 0 14px}.lv dt{font-size:14px;font-weight:600;color:var(--leaf);padding-top:2px}.lv dd{margin:0;max-width:64ch}
+.more{display:flex;flex-wrap:wrap;gap:0 18px;padding-bottom:12px;align-items:center;font-size:14px}.more a{color:var(--leaf);min-height:44px;display:inline-flex;align-items:center}
+#labels.back .lab{background:rgba(6,48,54,.72);border-radius:8px}.core{font-size:14px;color:var(--soft);margin:12px 0 18px;max-width:66ch}.core a{color:var(--leaf)}.hid{margin:14px 0 0;font-size:15px;color:var(--soft)}
+@media(max-width:480px){.lv{grid-template-columns:minmax(0,1fr)}.seg button{font-size:13.5px}}
+section{margin-bottom:40px}
+.qz{border:0;margin:0 0 20px;padding:0}.qz p{font-weight:600;margin:0 0 8px}.qz button{display:block;width:100%;text-align:left;min-height:46px;padding:8px 14px;margin-bottom:6px;border:1.5px solid var(--line);border-radius:8px;background:none}
+.qz button.ok{background:light-dark(#d4ecea,#16525a);border-color:var(--leaf);font-weight:600}.qz button.off{color:var(--soft)}.qz button[aria-disabled]{cursor:default}.qz div .link{display:inline;width:auto;min-height:32px;padding:0;margin:0;border:0;border-radius:0}.qend{display:flex;flex-wrap:wrap;gap:0 18px;align-items:center;border-top:1.5px solid var(--line);padding-top:10px}.qend p{margin:0;font-weight:600}.qz button.no{border-color:var(--red);color:var(--red)}.qz div{margin-top:4px}
+.refs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:4px 24px}
+.refs a{display:block;padding:10px 0;text-decoration:none;color:inherit;border-top:1px solid var(--line)}.refs a b{font-weight:600;color:var(--leaf);text-decoration:underline;text-underline-offset:3px;display:block}.refs small{font-size:14px;color:var(--soft)}
+.rel{display:flex;flex-wrap:wrap;gap:8px}.rel button{min-height:44px;border:0;border-radius:8px;padding:0 16px;background:var(--drape);color:#fff;font-weight:600}
+footer{border-top:1.5px solid var(--line);padding-top:16px;font-size:14px;color:var(--soft)}footer p{margin:0 0 8px;max-width:70ch}footer a{color:var(--leaf)}
+</style>
+ <div class="plate" id="plate"></div>
+ <section><h3 class="sec">Topics</h3><div id="topics"></div></section>
+ <div class="fig" id="fig"></div>
+ <section><h3 class="sec">Key numbers</h3><dl class="nums" id="nums"></dl><p class="note" id="numnote">No source page has been found yet for the number without a link. It is a standard textbook value.</p></section>
+ <section><h3 class="sec">From the clinic and the lab</h3><div class="pick" id="ckind" role="group" aria-label="Show"></div><div id="clinic"></div></section>
+ <section><h3 class="sec">Check yourself</h3><div id="quiz"></div></section>
+ <section><h3 class="sec">Read further</h3><ul class="refs" id="refs"></ul></section>
+ <section><h3 class="sec">Connected systems</h3><div class="rel" id="rel"></div></section>
+ <footer><p>The starting depth for each profession is an editorial judgement, informed by a small set of Turkish course syllabuses and the national core curricula. Curriculum lines quote only pages that could be read, in shortened English. Every setting can be changed.</p><p>Product status refers to the EU (EMA) or the US (FDA), checked on 24 December 2026. Turkish licences come from the lists of TİTCK, the Turkish medicines agency, dated 25 December 2026. SGK (social security) lines come from official lists read on 24 December 2026, and most give the date of the list. Lines marked “Secondary source” are not official. All of this will age. Numbers are typical adult values, and figures are simplified. Nothing here is for clinical decisions.</p><p>3D anatomy: <a href="https://doi.org/10.18908/lsdba.nbdc00837-000" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a>. The meshes were simplified, coloured and rendered for this atlas, and those images and models carry the same licence. The pictures are computer-generated, not photographs. The scan is of one adult man. The thyroid gland, inner ear, vocal folds, female organs, eye, skin, lymph nodes, the inside of the bone and all cells were modelled by hand.</p></footer>
+ </div>
+</main></div>
+<script src="js/content.js"></script><script src="js/plates.js"></script><script src="js/pins.js"></script><script src="js/clinic.js"></script><script src="js/research.js"></script><script src="js/more.js"></script><script src="js/sources.js"></script><script src="js/quiz.js"></script><script src="vendor/three.min.js"></script><script src="js/body.js"></script><script src="js/figures.js"></script><script src="js/figures2.js"></script><script src="js/app.js"></script>
+</body></html>
